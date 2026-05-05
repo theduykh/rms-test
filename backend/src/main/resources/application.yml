@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: rms-backend
+  datasource:
+    url: jdbc:postgresql://localhost:5432/rms_db
+    username: rms_user
+    password: rms_password
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+server:
+  port: 3214
+
+# JWT Configuration (Placeholder)
+app:
+  jwt:
+    secret: 5367566B59703373367639792F423F4528482B4D6251655468576D5A71347437
+    expiration: 86400000 # 1 day in ms

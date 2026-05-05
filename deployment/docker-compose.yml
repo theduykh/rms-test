@@ -1,0 +1,95 @@
+services:
+  # ========================
+  # PostgreSQL Database
+  # ========================
+  db:
+    image: postgres:15-alpine
+    container_name: rms_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rms_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rms_password}
+      POSTGRES_DB: ${POSTGRES_DB:-rms_db}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rms_user} -d ${POSTGRES_DB:-rms_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - rms-network
+
+  # ========================
+  # Spring Boot Backend
+  # ========================
+  backend:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.backend
+    container_name: rms_backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-rms_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-rms_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-rms_password}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SERVER_PORT: 3214
+      APP_JWT_SECRET: ${JWT_SECRET:-5367566B59703373367639792F423F4528482B4D6251655468576D5A71347437}
+      APP_JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
+    ports:
+      - "${BACKEND_PORT:-3214}:3214"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - rms-network
+
+  # ========================
+  # React Frontend (Nginx)
+  # ========================
+  frontend:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:3214}
+    container_name: rms_frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - rms-network
+
+  # ========================
+  # pgAdmin (Tùy chọn - chạy với --profile tools)
+  # ========================
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: rms_pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@admin.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - rms-network
+    profiles:
+      - tools
+
+volumes:
+  postgres_data:
+
+networks:
+  rms-network:
+    driver: bridge
